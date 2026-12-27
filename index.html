@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8f2">
+  <meta name="description" content="Your mobile pantry and shopping list.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>Pantry Pocket</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="categories.js"></script>
+  <script defer src="share.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <header class="app-header">
+    <div class="brand"><div class="brand-mark" aria-hidden="true"><span>🛍</span></div><div><div class="brand-name">pantry<span>pocket</span></div></div></div>
+    <button class="icon-btn settings-button" id="settings" aria-label="Settings and backup" title="Settings and backup"><span aria-hidden="true">⋯</span></button>
+  </header>
+  <main>
+    <section class="overview" aria-label="Pantry summary">
+      <div class="overview-text">
+        
+        <h1 id="overview-title">My pantry</h1>
+        <p id="overview-subtitle"></p>
+      </div>
+      <div id="overview-icon" class="overview-icon" aria-hidden="true">🫙</div>
+      <div class="metrics" id="metrics"></div>
+    </section>
+    <nav class="tabs" aria-label="Views">
+      <button class="tab active" data-tab="pantry" aria-current="page"><span aria-hidden="true">▤</span> Pantry <span class="tab-count" id="pantry-count"></span></button>
+      <button class="tab" data-tab="shopping"><span aria-hidden="true">🛒</span> Need to buy <span class="tab-count" id="shopping-count"></span></button>
+    </nav>
+    <section class="content" aria-labelledby="list-title">
+      <div class="toolbar"><h2 id="list-title">All items</h2><button class="primary compact" id="add-btn"><span aria-hidden="true">+</span> Add item</button></div>
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input type="search" id="search" aria-label="Search items" placeholder="Search your pantry" autocomplete="off">
+      </div>
+      <div class="category-filter-wrap"><label for="category-filter">Category</label><select id="category-filter" aria-label="Filter by category"><option value="">All categories</option></select></div>
+      <div id="pantry-filters" class="filter-row" aria-label="Filter pantry">
+        <button class="filter selected" data-filter="all" aria-pressed="true">All</button>
+        <button class="filter" data-filter="stocked" aria-pressed="false">In stock</button>
+        <button class="filter" data-filter="out" aria-pressed="false">Out of stock</button>
+        <button class="filter" data-filter="unknown" aria-pressed="false">Stock not set</button>
+        <button class="filter" data-filter="queued" aria-pressed="false">To buy</button>
+      </div>
+      <div class="share-actions" id="list-transfer" hidden>
+        <button class="transfer-btn" id="share-list-btn"><span aria-hidden="true">↥</span> Share list</button>
+        <button class="transfer-btn" id="import-list-btn"><span aria-hidden="true">↧</span> Import list</button>
+        <input type="file" id="import-list-file" accept=".json,application/json,text/plain" hidden>
+      </div>
+      <div id="shopping-tools" class="shopping-tools" hidden><div id="progress-label"></div><button class="text-btn" id="select-all"></button></div>
+      <div id="list" aria-live="polite"></div>
+    </section>
+    <footer class="device-note"><span aria-hidden="true">●</span> Your changes are saved on this device.</footer>
+  </main>
+</div>
+<div id="checkout-bar" class="checkout-bar" hidden><div class="checkout-inner"><div><strong id="checkout-count"></strong><div class="checkout-caption">Refill pantry with checked items</div></div><button class="primary checkout-btn" id="checkout-btn">Check out <span aria-hidden="true">✓</span></button></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="item-dialog" class="sheet">
+  <form id="item-form">
+    <div class="sheet-head"><div><p class="eyebrow" id="item-context">PANTRY</p><h2 id="item-dialog-title">Add item</h2></div><button type="button" class="icon-btn" data-close="item-dialog" aria-label="Close">×</button></div>
+    <div class="form-fields">
+      <label>Item name<input id="item-name" name="name" type="text" maxlength="80" required placeholder="e.g. Rice" autocomplete="off"></label>
+      <div class="two-fields"><div><label for="item-category">Category</label><select id="item-category" name="category"></select><button type="button" class="category-add-link" id="item-new-category">+ New category</button></div><label>Unit<select id="item-unit" name="unit"></select></label></div>
+      <label>Current pantry quantity <span class="optional">(optional)</span><input id="item-stock" type="number" inputmode="decimal" min="0" max="999999" step="any" placeholder="Unknown"><span class="hint">Use 0 if you've run out. Leave blank if unsure.</span></label>
+      <label id="item-buy-label">Quantity to buy <span class="optional">(optional)</span><input id="item-buy" type="number" inputmode="decimal" min="0" max="999999" step="any" placeholder="Not on list"></label>
+      <p class="form-error" id="item-error" role="alert" hidden></p>
+    </div>
+    <div class="sheet-actions"><button type="button" id="delete-item" class="danger-btn" hidden>Delete item</button><button type="submit" id="save-item" class="primary wide">Save item</button></div>
+  </form>
+</dialog>
+<dialog id="buy-dialog" class="sheet">
+  <form id="buy-form">
+    <div class="sheet-head"><div><p class="eyebrow">NEED TO BUY</p><h2 id="buy-title"></h2></div><button type="button" class="icon-btn" data-close="buy-dialog" aria-label="Close">×</button></div>
+    <label>How much do you need? <span id="buy-unit"></span>
+      <div class="stepper"><button type="button" id="buy-minus" aria-label="Decrease quantity">−</button><input id="buy-qty" type="number" min="0.001" max="999999" step="any" inputmode="decimal" required><button type="button" id="buy-plus" aria-label="Increase quantity">+</button></div>
+    </label>
+    <div class="sheet-actions"><button type="button" class="danger-btn" id="remove-buy" hidden>Remove from list</button><button class="primary wide" type="submit" id="save-buy">Add to list</button></div>
+  </form>
+</dialog>
+<dialog id="settings-dialog" class="sheet">
+  <div class="sheet-head"><div><p class="eyebrow">YOUR DATA</p><h2>Settings & backup</h2></div><button type="button" class="icon-btn" data-close="settings-dialog" aria-label="Close">×</button></div>
+  <p class="explain">Pantry data is stored in this browser on this device. Export a backup before clearing browser data or moving to a new phone.</p>
+  <div class="settings-list">
+    <button class="settings-row" id="manage-categories-btn"><span>Manage categories <small>Create, rename or remove custom categories</small></span><span aria-hidden="true">+</span></button>
+    <button class="settings-row" id="export-btn"><span>Export backup <small>Save your pantry and shopping list as a file</small></span><span aria-hidden="true">↓</span></button>
+    <button class="settings-row" id="import-btn"><span>Restore backup <small>Replace your list from an exported file</small></span><span aria-hidden="true">↑</span></button>
+    <input type="file" id="import-file" accept="application/json,.json" hidden>
+  </div>
+  <a class="portable-link" id="portable-download" href="Pantry-Pocket.html" download="Pantry-Pocket.html">Download standalone app <small>Share the browser app file so another person can use their own pantry.</small></a>
+  <div class="install-tip" id="install-tip"><strong>Add to your home screen</strong><p>Open Pantry Pocket in your mobile browser, then choose <b>Add to home screen</b> or <b>Install app</b> from the browser menu.</p></div>
+</dialog>
+<dialog id="categories-dialog" class="sheet">
+  <div class="sheet-head"><h2>Manage categories</h2><button type="button" class="icon-btn" data-close="categories-dialog" aria-label="Close">×</button></div>
+  <form id="category-form">
+    <label for="category-name" id="category-form-label">New category name</label>
+    <input id="category-name" type="text" maxlength="50" required placeholder="e.g. Cleaning supplies" autocomplete="off">
+    <p class="form-error" id="category-error" role="alert" hidden></p>
+    <div class="sheet-actions category-form-actions"><button type="button" class="secondary" id="cancel-category-rename" hidden>Cancel</button><button type="submit" class="primary wide" id="save-category">Add category</button></div>
+  </form>
+  <h3 class="category-section-heading">Custom categories</h3>
+  <div id="custom-category-list" class="transfer-preview"></div>
+  <p class="hint">Removing a custom category moves its items to Other without changing stock or shopping quantities.</p>
+  <h3 class="category-section-heading">Built-in categories</h3>
+  <div id="default-category-list" class="built-in-categories"></div>
+</dialog>
+<dialog id="share-dialog" class="sheet">
+  <div class="sheet-head"><h2>Share shopping list</h2><button type="button" class="icon-btn" data-close="share-dialog" aria-label="Close">×</button></div>
+  <p class="explain" id="share-description"></p>
+  <div class="transfer-preview" id="share-preview"></div>
+  <p class="transfer-note">The file includes only unchecked items, quantities, units and categories. Your pantry stock is not included.</p>
+  <div class="sheet-actions transfer-buttons">
+    <button class="primary wide" id="native-share" hidden>Share file</button>
+    <button class="secondary wide" id="download-list">Download list file</button>
+  </div>
+  <p class="hint">Send the downloaded JSON file as a document in WhatsApp. The recipient can use Import list in their own app.</p>
+</dialog>
+<dialog id="list-import-dialog" class="sheet">
+  <div class="sheet-head"><h2>Import shopping list</h2><button type="button" class="icon-btn" data-close="list-import-dialog" aria-label="Close">×</button></div>
+  <p class="explain" id="import-list-summary"></p>
+  <div class="transfer-preview" id="import-list-preview"></div>
+  <p class="transfer-note">Matching items keep the larger shopping quantity, rather than doubling it. Your pantry stock and other shopping items stay unchanged.</p>
+  <div class="sheet-actions"><button type="button" class="secondary" data-close="list-import-dialog">Cancel</button><button class="primary wide" id="confirm-list-import">Import list</button></div>
+</dialog>
+<dialog id="welcome-dialog" class="sheet">
+  <div class="sheet-head"><h2>Set up your pantry</h2></div>
+  <p class="explain">This is your own pantry. Choose your starting list. Nothing is synced with another device.</p>
+  <div class="settings-list">
+    <button class="settings-row" id="start-empty"><span>Start empty <small>Add only the items you need</small></span><span aria-hidden="true">+</span></button>
+    <button class="settings-row" id="start-sample"><span>Use the starter list <small>Load the 69 items in the original grocery notebook</small></span><span aria-hidden="true">✓</span></button>
+  </div>
+</dialog>
+<dialog id="confirm-dialog" class="sheet confirm-sheet">
+  <div class="sheet-head"><h2 id="confirm-title"></h2><button type="button" class="icon-btn" data-close="confirm-dialog" aria-label="Close">×</button></div>
+  <p id="confirm-text" class="explain"></p>
+  <div class="sheet-actions"><button class="secondary wide" data-close="confirm-dialog">Cancel</button><button class="danger-solid wide" id="confirm-action">Delete</button></div>
+</dialog>
+</body>
+</html>
